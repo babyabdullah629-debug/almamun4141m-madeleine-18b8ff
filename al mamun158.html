@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hello Al <i class="fas fa-map-marker-minus    "></i></title>
+<style>
+  :root{
+    --ink:#1b1530;
+    --bg:#241c3d;
+    --bg2:#2f2554;
+    --card:#3a2d68;
+    --accent:#ffbb00;
+    --accent2:#5ee6c4;
+    --paper:#f4ecff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, hsl(245, 46%, 29%) 0%, transparent 50%),
+      radial-gradient(circle at 85% 90%, #1c2052 0%, transparent 50%),
+      var(--bg);
+    font-family: 'Georgia', 'Iowan Old Style', serif;
+    color:var(--paper);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:28px 16px 60px;
+  }
+  h1{
+    font-family: 'Palatino Linotype', Palatino, serif;
+    letter-spacing:3px;
+    font-weight:400;
+    font-size:2.1rem;
+    margin:0 0 4px;
+    text-transform:uppercase;
+  }
+  h1 span{ color:var(--accent); font-style:italic; text-transform:none; letter-spacing:0;}
+  .sub{
+    color:#bcaee0;
+    font-size:0.85rem;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    margin-bottom:22px;
+  }
+  .hud{
+    display:flex;
+    gap:28px;
+    margin-bottom:22px;
+    font-size:0.95rem;
+  }
+  .hud div{ text-align:center; }
+  .hud .num{
+    display:block;
+    font-size:1.6rem;
+    color:var(--accent2);
+    font-family: 'Palatino Linotype', Palatino, serif;
+  }
+  .hud .lab{
+    text-transform:uppercase;
+    letter-spacing:2px;
+    font-size:0.65rem;
+    color:#9d8fc4;
+  }
+  #board{
+    display:grid;
+    gap:12px;
+    perspective:1000px;
+  }
+  .card{
+    width:80px;
+    height:80px;
+    position:relative;
+    cursor:pointer;
+    transform-style:preserve-3d;
+    transition:transform .5s cubic-bezier(.2,.9,.3,1);
+  }
+  .card.flipped{ transform:rotateY(180deg); }
+  .card.matched{ cursor:default; }
+  .face{
+    position:absolute;
+    inset:0;
+    border-radius:10px;
+    backface-visibility:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:2.1rem;
+  }
+  .back{
+    background:
+      repeating-linear-gradient(135deg, var(--card), var(--card) 6px, #43356f 6px, #43356f 12px);
+    border:1px solid #5a4a93;
+  }
+  .back::after{
+    content:'✦';
+    color:var(--accent);
+    font-size:1.4rem;
+    opacity:.8;
+  }
+  .front{
+    background:var(--paper);
+    color:var(--ink);
+    transform:rotateY(180deg);
+    border:1px solid #d8c9f5;
+  }
+  .card.matched .front{
+    background:linear-gradient(135deg,#5ee6c4,#9ee8d3);
+    box-shadow:0 0 14px rgba(33, 78, 67, 0.6);
+  }
+  .card:not(.flipped):not(.matched):hover .back{
+    border-color:var(--accent);
+  }
+  #status{
+    margin-top:26px;
+    min-height:28px;
+    font-size:1.1rem;
+    color:var(--accent2);
+    letter-spacing:1px;
+    text-align:center;
+  }
+  button{
+    margin-top:14px;
+    background:transparent;
+    border:1px solid var(--accent);
+    color:var(--accent);
+    padding:9px 22px;
+    font-family:inherit;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    font-size:0.78rem;
+    border-radius:30px;
+    cursor:pointer;
+    transition:all .2s;
+  }
+  button:hover{
+    background:var(--accent);
+    color:var(--ink);
+  }
+</style>
+</head>
+<body>
+    
+
+   <br><br><br><br><br>
+
+<h1>Hello <span>AL MAMUN</span></h1>
+<div class="sub">find every pair, twice the silence</div>
+
+<div class="hud">
+  <div><span class="num" id="moves">0</span><span class="lab">Moves</span></div>
+  <div><span class="num" id="pairs">0/8</span><span class="lab">Pairs</span></div>
+  <div><span class="num" id="best">—</span><span class="lab">Best</span></div>
+</div>
+
+<div id="board"></div>
+<div id="status"></div>
+<button id="reset">Shuffle again</button>
+
+<script>
+const SYMBOLS = ['🐦‍🔥','💞','🌿','🦋','⚓','🍁','🌄','⚡'];
+let deck=[], flipped=[], matchedCount=0, moves=0, lock=false;
+let best = null;
+
+const boardEl = document.getElementById('board');
+const movesEl = document.getElementById('moves');
+const pairsEl = document.getElementById('pairs');
+const bestEl = document.getElementById('best');
+const statusEl = document.getElementById('status');
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+
+function buildBoard(){
+  deck = shuffle([...SYMBOLS, ...SYMBOLS]).map((sym,i)=>({sym, id:i, flipped:false, matched:false}));
+  flipped = []; matchedCount = 0; moves = 0; lock = false;
+  movesEl.textContent = 0;
+  pairsEl.textContent = `0/${SYMBOLS.length}`;
+  statusEl.textContent = '';
+
+  boardEl.style.gridTemplateColumns = `repeat(4, 80px)`;
+  boardEl.innerHTML = '';
+
+  deck.forEach(cardData=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = cardData.id;
+    card.innerHTML = `
+      <div class="face back"></div>
+      <div class="face front">${cardData.sym}</div>
+    `;
+    card.addEventListener('click', ()=>onCardClick(card, cardData));
+    boardEl.appendChild(card);
+  });
+}
+
+function onCardClick(card, cardData){
+  if(lock || cardData.flipped || cardData.matched) return;
+
+  cardData.flipped = true;
+  card.classList.add('flipped');
+  flipped.push({card, cardData});
+
+  if(flipped.length === 2){
+    moves++;
+    movesEl.textContent = moves;
+    lock = true;
+    const [a,b] = flipped;
+    if(a.cardData.sym === b.cardData.sym){
+      setTimeout(()=>{
+        a.cardData.matched = true; b.cardData.matched = true;
+        a.card.classList.add('matched'); b.card.classList.add('matched');
+        matchedCount++;
+        pairsEl.textContent = `${matchedCount}/${SYMBOLS.length}`;
+        flipped = [];
+        lock = false;
+        if(matchedCount === SYMBOLS.length){
+          finishGame();
+        }
+      }, 450);
+    } else {
+      setTimeout(()=>{
+        a.cardData.flipped = false; b.cardData.flipped = false;
+        a.card.classList.remove('flipped'); b.card.classList.remove('flipped');
+        flipped = [];
+        lock = false;
+      }, 750);
+    }
+  }
+}
+
+function finishGame(){
+  if(best === null || moves < best){
+    best = moves;
+    bestEl.textContent = best;
+  }
+  statusEl.textContent = `Cleared in ${moves} moves ✦`;
+}
+
+document.getElementById('reset').addEventListener('click', buildBoard);
+
+buildBoard();
+</script>
+
+</body>
+</html>
